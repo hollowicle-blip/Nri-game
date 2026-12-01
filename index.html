@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лист Персонажа — НРИ</title>
+    <style>
+        :root {
+            --bg-color: #0f141c;
+            --panel-bg: #18202c;
+            --panel-border: #2c3b4f;
+            --accent-ether: #00d2ff;
+            --accent-hp: #ff4757;
+            --accent-gold: #eccc68;
+            --text-main: #f1f2f6;
+            --text-muted: #a4b0be;
+            --btn-bg: #2f3542;
+            --btn-hover: #57606f;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); padding: 15px; }
+        .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; background: var(--panel-bg); padding: 10px 15px; border-radius: 8px; border: 1px solid var(--panel-border); }
+        .btn { background: var(--btn-bg); color: var(--text-main); border: 1px solid var(--panel-border); padding: 6px 12px; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: var(--btn-hover); }
+        .btn-small { padding: 2px 6px; font-size: 0.8em; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 15px; }
+        .card { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .card-title { font-size: 1.1em; font-weight: bold; border-bottom: 1px solid var(--panel-border); padding-bottom: 5px; color: var(--accent-gold); display: flex; justify-content: space-between; }
+        .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        input[type="text"], input[type="number"], select, textarea { background: #0d1218; border: 1px solid var(--panel-border); color: #fff; padding: 6px 8px; border-radius: 4px; width: 100%; }
+        input[type="number"] { width: 65px; text-align: center; }
+        .resource-box { display: flex; gap: 10px; justify-content: space-around; background: #0d1218; padding: 10px; border-radius: 6px; border: 1px solid var(--panel-border); flex-wrap: wrap; }
+        .resource-item { text-align: center; }
+        .resource-val { font-size: 1.4em; font-weight: bold; }
+        .ether-val { color: var(--accent-ether); }
+        .hp-val { color: var(--accent-hp); }
+        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .stat-box { background: #0d1218; padding: 8px; border-radius: 6px; border: 1px solid var(--panel-border); text-align: center; }
+        .skill-group { font-size: 0.85em; color: var(--text-muted); font-weight: bold; margin-top: 5px; text-transform: uppercase; }
+        .skill-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .skill-roll-btn { cursor: pointer; color: var(--text-main); text-align: left; background: none; border: none; font-size: 0.95em; flex-grow: 1; }
+        .skill-roll-btn:hover { color: var(--accent-gold); text-decoration: underline; }
+        .list-item { display: flex; gap: 5px; align-items: center; margin-bottom: 5px; }
+        .dice-tray { position: fixed; bottom: 20px; right: 20px; background: #18202c; border: 2px solid var(--accent-gold); border-radius: 8px; padding: 15px; min-width: 250px; box-shadow: 0 4px 20px rgba(0,0,0,0.7); display: none; z-index: 100; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="top-bar">
+        <h2>Лист Персонажа</h2>
+        <div>
+            <button class="btn" onclick="exportData()">💾 Сохранить</button>
+            <button class="btn" onclick="document.getElementById('importFile').click()">📂 Загрузить</button>
+            <input type="file" id="importFile" style="display: none;" onchange="importData(event)">
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+            <div>
+                <label style="font-size: 0.8em; color: var(--text-muted);">Имя Персонажа</label>
+                <input type="text" id="charName" oninput="save()">
+            </div>
+            <div>
+                <label style="font-size: 0.8em; color: var(--text-muted);">Раса</label>
+                <input type="text" id="charRace" oninput="save()">
+            </div>
+            <div>
+                <label style="font-size: 0.8em; color: var(--text-muted);">Класс</label>
+                <input type="text" id="charClass" oninput="save()">
+            </div>
+            <div>
+                <label style="font-size: 0.8em; color: var(--text-muted);">Уровень</label>
+                <input type="number" id="charLevel" value="1" min="1" oninput="calc(); save();">
+            </div>
+        </div>
+    </div>
+
+    <div class="resource-box">
+        <div class="resource-item">
+            <div style="color: var(--accent-ether); font-weight: bold;">💎 ЭФИР</div>
+            <div class="resource-val ether-val" id="etherDisplay">0</div>
+            <button class="btn btn-small" onclick="modResource('ether', -1)">-1</button>
+            <button class="btn btn-small" onclick="modResource('ether', 1)">+1</button>
+        </div>
+        <div class="resource-item">
+            <div style="color: var(--accent-hp); font-weight: bold;">❤️ ЗДОРОВЬЕ (HP)</div>
+            <div class="resource-val hp-val"><span id="currentHP">15</span> / <span id="maxHP">15</span></div>
+            <button class="btn btn-small" onclick="modResource('hp', -1)">-1</button>
+            <button class="btn btn-small" onclick="modResource('hp', 1)">+1</button>
+        </div>
+        <div class="resource-item">
+            <div style="color: #1e90ff; font-weight: bold;">🔮 МАНА</div>
+            <div class="resource-val"><span id="currentMana">0</span> / <span id="maxMana">0</span></div>
+            <button class="btn btn-small" onclick="modResource('mana', -1)">-1</button>
+            <button class="btn btn-small" onclick="modResource('mana', 1)">+1</button>
+        </div>
+        <div class="resource-item">
+            <div style="color: var(--accent-gold); font-weight: bold;">🛡️ ЗАЩИТА</div>
+            <input type="number" id="armorVal" value="0" style="margin-top: 5px;" oninput="save()">
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-title">
+                <span>📊 Атрибуты</span>
+                <span style="font-size: 0.8em; color: var(--text-muted);">Очков: <b id="attrPointsLeft" style="color: var(--accent-gold);">4</b> / 4</span>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box"><label>💪 СИЛ</label><input type="number" id="attr_str" value="0" min="0" oninput="calc(); save();"></div>
+                <div class="stat-box"><label>🧠 ИНТ</label><input type="number" id="attr_int" value="0" min="0" oninput="calc(); save();"></div>
+                <div class="stat-box"><label>❤️ ТЕЛ</label><input type="number" id="attr_con" value="0" min="0" oninput="calc(); save();"></div>
+                <div class="stat-box"><label>🎒 ВЫН</label><input type="number" id="attr_end" value="0" min="0" oninput="calc(); save();"></div>
+            </div>
+            <div class="card-title" style="margin-top: 10px;">⚔️ Производные</div>
+            <div style="font-size: 0.9em; display: flex; flex-direction: column; gap: 5px;">
+                <div class="row"><span>Базовое HP класса:</span> <input type="number" id="baseClassHP" value="4" oninput="calc(); save();"></div>
+                <div class="row"><span>Ближний урон бонус:</span> <b id="meleeBonus">+0</b></div>
+                <div class="row"><span>Дальний урон бонус:</span> <b id="rangedBonus">+0</b></div>
+                <div class="row"><span>Генезис в день:</span> <b id="genesisUses">0</b></div>
+                <div class="row"><span>Маг. вмест. оружия:</span> <input type="number" id="weaponMana" value="0" oninput="calc(); save();"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <span>🎯 Навыки (клик = бросок)</span>
+                <span style="font-size: 0.8em; color: var(--text-muted);">Очков: <b id="skillPointsLeft" style="color: var(--accent-gold);">10</b> / 10</span>
+            </div>
+            <div id="skillsContainer" style="overflow-y: auto; max-height: 520px; padding-right: 5px;"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">🧬 Происхождение и Теги</div>
+            <input type="text" id="origin" placeholder="Происхождение (Регион / Зона)..." oninput="save()">
+            <label style="font-size: 0.8em; color: var(--text-muted);">Пассивные теги (Мастер):</label>
+            <div id="passiveTagsList"></div>
+            <button class="btn btn-small" onclick="addPassiveTag()">+ Пассивный тег</button>
+
+            <label style="font-size: 0.8em; color: var(--text-muted);">3 Тега персонажа (Игрок):</label>
+            <input type="text" id="tag1" placeholder="Тег 1 (+1 к навыку)" oninput="save()">
+            <input type="text" id="tag2" placeholder="Тег 2 (+1 к навыку)" oninput="save()">
+            <input type="text" id="tag3" placeholder="Тег 3 (+1 к навыку)" oninput="save()">
+
+            <div class="card-title" style="margin-top: 5px;">🔗 Связи</div>
+            <div id="bondsList"></div>
+            <button class="btn btn-small" onclick="addBond()">+ Добавить связь</button>
+
+            <div class="card-title" style="margin-top: 5px;">
+                <span>🎒 Инвентарь</span>
+                <span style="font-size: 0.8em; color: var(--text-muted);">Слоты: <b id="invSlotsUsed">0</b> / <b id="invSlotsMax">10</b></span>
+            </div>
+            <div id="inventoryList"></div>
+            <button class="btn btn-small" onclick="addInventoryItem()">+ Предмет</button>
+        </div>
+    </div>
+</div>
+
+<div class="dice-tray" id="diceTray">
+    <div style="display: flex; justify-content: space-between;">
+        <b id="rollTitle" style="color: var(--accent-gold);">Бросок</b>
+        <button onclick="closeDiceTray()" style="background:none; border:none; color:#fff; cursor:pointer;">✕</button>
+    </div>
+    <div style="font-size: 2em; text-align: center; margin: 10px 0; font-weight: bold;" id="rollTotal">0</div>
+    <div style="font-size: 0.85em; color: var(--text-muted); text-align: center;" id="rollFormula"></div>
+    <div style="font-size: 0.8em; margin-top: 8px; text-align: center;" id="rollDC"></div>
+</div>
+<script>
+const SKILLS_DATA = [
+    { cat: "🏃 Физические", list: ["Атлетика", "Акробатика", "Скрытность", "Ловкость рук"] },
+    { cat: "👀 Восприятие", list: ["Внимательность", "Расследование", "Проницательность", "Выживание"] },
+    { cat: "💬 Социальные", list: ["Убеждение", "Обман", "Запугивание", "Харизма"] },
+    { cat: "📚 Знания", list: ["История Миров", "Знание Наслоения", "Магическое знание", "Природоведение", "Медицина"] },
+    { cat: "🔧 Практические", list: ["Ремесло", "Инженерия", "Воля"] }
+];
+
+let state = { ether: 0, hp: 14, mana: 0, skills: {}, passiveTags: [], bonds: [], inventory: [] };
+
+function renderSkills() {
+    const container = document.getElementById('skillsContainer');
+    container.innerHTML = '';
+    SKILLS_DATA.forEach(group => {
+        const catHeader = document.createElement('div');
+        catHeader.className = 'skill-group';
+        catHeader.innerText = group.cat;
+        container.appendChild(catHeader);
+        group.list.forEach(skill => {
+            const row = document.createElement('div');
+            row.className = 'skill-item';
+            row.innerHTML = `
+                <button class="skill-roll-btn" onclick="rollSkill('${skill}')">${skill}</button>
+                <input type="number" value="${state.skills[skill] || 0}" min="0" max="10" oninput="updateSkill('${skill}', this.value)">
+            `;
+            container.appendChild(row);
+        });
+    });
+}
+
+function updateSkill(name, val) {
+    state.skills[name] = parseInt(val) || 0;
+    calc();
+    save();
+}
+
+function calc() {
+    const str = parseInt(document.getElementById('attr_str').value) || 0;
+    const int = parseInt(document.getElementById('attr_int').value) || 0;
+    const con = parseInt(document.getElementById('attr_con').value) || 0;
+    const end = parseInt(document.getElementById('attr_end').value) || 0;
+    const lvl = parseInt(document.getElementById('charLevel').value) || 1;
+    const baseClassHP = parseInt(document.getElementById('baseClassHP').value) || 0;
+    const weaponMana = parseInt(document.getElementById('weaponMana').value) || 0;
+
+    document.getElementById('attrPointsLeft').innerText = (4 - (str + int + con + end));
+
+    let spentSkills = 0;
+    for (let s in state.skills) spentSkills += state.skills[s];
+    document.getElementById('skillPointsLeft').innerText = (10 - spentSkills);
+
+    document.getElementById('maxHP').innerText = con + 10 + baseClassHP;
+    document.getElementById('maxMana').innerText = int + lvl + weaponMana;
+    document.getElementById('meleeBonus').innerText = (str >= 0 ? '+' : '') + str;
+    document.getElementById('rangedBonus').innerText = (int >= 0 ? '+' : '') + int;
+    document.getElementById('genesisUses').innerText = int;
+    document.getElementById('invSlotsMax').innerText = 10 + end;
+    calcInventory();
+}
+
+function modResource(type, delta) {
+    if (type === 'ether') {
+        state.ether = Math.max(0, state.ether + delta);
+        document.getElementById('etherDisplay').innerText = state.ether;
+    } else if (type === 'hp') {
+        const max = parseInt(document.getElementById('maxHP').innerText);
+        state.hp = Math.min(max, Math.max(0, state.hp + delta));
+        document.getElementById('currentHP').innerText = state.hp;
+    } else if (type === 'mana') {
+        const max = parseInt(document.getElementById('maxMana').innerText);
+        state.mana = Math.min(max, Math.max(0, state.mana + delta));
+        document.getElementById('currentMana').innerText = state.mana;
+    }
+    save();
+}
+  function addPassiveTag(text = '') { state.passiveTags.push(text); renderPassiveTags(); save(); }
+function renderPassiveTags() {
+    const list = document.getElementById('passiveTagsList');
+    list.innerHTML = '';
+    state.passiveTags.forEach((t, i) => {
+        list.innerHTML += `<div class="list-item">
+            <input type="text" value="${t}" placeholder="Пассивный тег..." oninput="state.passiveTags[${i}]=this.value; save();">
+            <button class="btn btn-small" onclick="state.passiveTags.splice(${i},1); renderPassiveTags(); save();">✕</button>
+        </div>`;
+    });
+}
+
+function addBond(text = '') { state.bonds.push(text); renderBonds(); save(); }
+function renderBonds() {
+    const list = document.getElementById('bondsList');
+    list.innerHTML = '';
+    state.bonds.forEach((b, i) => {
+        list.innerHTML += `<div class="list-item">
+            <input type="text" value="${b}" placeholder="Связь..." oninput="state.bonds[${i}]=this.value; save();">
+            <button class="btn btn-small" onclick="state.bonds.splice(${i},1); renderBonds(); save();">✕</button>
+        </div>`;
+    });
+}
+
+function addInventoryItem(name = '', slots = 1) { state.inventory.push({ name, slots: 1 }); renderInventory(); save(); }
+function renderInventory() {
+    const list = document.getElementById('inventoryList');
+    list.innerHTML = '';
+    state.inventory.forEach((item, i) => {
+        list.innerHTML += `<div class="list-item">
+            <input type="text" value="${item.name}" placeholder="Предмет..." oninput="state.inventory[${i}].name=this.value; save();">
+            <input type="number" value="${item.slots}" min="0" style="width: 50px;" oninput="state.inventory[${i}].slots=parseInt(this.value)||0; calcInventory(); save();">
+            <button class="btn btn-small" onclick="state.inventory.splice(${i},1); renderInventory(); save();">✕</button>
+        </div>`;
+    });
+    calcInventory();
+}
+
+function calcInventory() {
+    let used = 0;
+    state.inventory.forEach(i => used += (parseInt(i.slots) || 0));
+    document.getElementById('invSlotsUsed').innerText = used;
+}
+
+function rollSkill(skillName) {
+    const bonus = state.skills[skillName] || 0;
+    const d20 = Math.floor(Math.random() * 20) + 1;
+    const total = d20 + bonus;
+    document.getElementById('diceTray').style.display = 'block';
+    document.getElementById('rollTitle').innerText = skillName;
+    document.getElementById('rollTotal').innerText = total;
+    document.getElementById('rollFormula').innerText = `d20 (${d20}) + Навык (${bonus})`;
+    
+    let dcText = "Провал или Тривиально (DC 5)";
+    if (total >= 25) dcText = "Очень сложно / Легендарно! 🔥";
+    else if (total >= 20) dcText = "Сложно (DC 20) — Успех! ✨";
+    else if (total >= 15) dcText = "Средне (DC 15) — Успех 👍";
+    else if (total >= 10) dcText = "Легко (DC 10) — Успех 🙂";
+    document.getElementById('rollDC').innerText = dcText;
+}
+
+function closeDiceTray() { document.getElementById('diceTray').style.display = 'none'; }
+
+function save() {
+    const fullData = {
+        name: document.getElementById('charName').value,
+        race: document.getElementById('charRace').value,
+        class: document.getElementById('charClass').value,
+        level: document.getElementById('charLevel').value,
+        origin: document.getElementById('origin').value,
+        armor: document.getElementById('armorVal').value,
+        baseClassHP: document.getElementById('baseClassHP').value,
+        weaponMana: document.getElementById('weaponMana').value,
+        str: document.getElementById('attr_str').value,
+        int: document.getElementById('attr_int').value,
+        con: document.getElementById('attr_con').value,
+        end: document.getElementById('attr_end').value,
+        tag1: document.getElementById('tag1').value,
+        tag2: document.getElementById('tag2').value,
+        tag3: document.getElementById('tag3').value,
+        state: state
+    };
+    localStorage.setItem('cardis_character_sheet', JSON.stringify(fullData));
+}
+
+function load() {
+    const raw = localStorage.getItem('cardis_character_sheet');
+    if (!raw) { renderSkills(); calc(); return; }
+    const data = JSON.parse(raw);
+    document.getElementById('charName').value = data.name || '';
+    document.getElementById('charRace').value = data.race || '';
+    document.getElementById('charClass').value = data.class || '';
+    document.getElementById('charLevel').value = data.level || 1;
+    document.getElementById('origin').value = data.origin || '';
+    document.getElementById('armorVal').value = data.armor || 0;
+    document.getElementById('baseClassHP').value = data.baseClassHP || 4;
+    document.getElementById('weaponMana').value = data.weaponMana || 0;
+    document.getElementById('attr_str').value = data.str || 0;
+    document.getElementById('attr_int').value = data.int || 0;
+    document.getElementById('attr_con').value = data.con || 0;
+    document.getElementById('attr_end').value = data.end || 0;
+    document.getElementById('tag1').value = data.tag1 || '';
+    document.getElementById('tag2').value = data.tag2 || '';
+    document.getElementById('tag3').value = data.tag3 || '';
+    if (data.state) {
+        state = data.state;
+        document.getElementById('etherDisplay').innerText = state.ether || 0;
+        document.getElementById('currentHP').innerText = state.hp || 15;
+        document.getElementById('currentMana').innerText = state.mana || 0;
+    }
+    renderSkills(); renderPassiveTags(); renderBonds(); renderInventory(); calc();
+}
+
+function exportData() {
+    save();
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(localStorage.getItem('cardis_character_sheet'));
+    const a = document.createElement('a');
+    a.setAttribute("href", dataStr);
+    a.setAttribute("download", (document.getElementById('charName').value || "character") + ".json");
+    document.body.appendChild(a); a.click(); a.remove();
+}
+
+function importData(event) {
+    const reader = new FileReader();
+    reader.onload = function(e) { localStorage.setItem('cardis_character_sheet', e.target.result); load(); };
+    reader.readAsText(event.target.files[0]);
+}
+
+window.onload = load;
+</script>
+</body>
+</html>
